@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/8 completed
+**SIs:** 6/8 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Docker Compose Infrastructure
 - **Status:** completed
@@ -27,3 +27,8 @@
 - **Status:** completed
 - **Tests:** 4/4 passing (`src/worker/media-processor.service.integration-spec.ts`, `src/worker/video-processing.processor.integration-spec.ts`)
 - **Observations:** Standalone NestJS worker (`src/worker.ts`, `WorkerModule`) extracts duration/metadata with `ffprobe`, generates JPEG thumbnail with `ffmpeg` via `execFile`, uploads thumbnail to MinIO, updates video to `ready` (or `failed` with `processing_error` on exhausted retries), and cleans temp files in `finally`.
+
+### SI-03.6 — Video Lookup, HTTP Range Streaming (206), Download, and Thumbnail Endpoints
+- **Status:** completed
+- **Tests:** 11/11 passing (`src/videos/videos.service.spec.ts`)
+- **Observations:** Implemented `GET /videos/:slug`, `GET /videos/:slug/stream` (206 Partial Content + `Accept-Ranges: bytes` + 416 on invalid range), `GET /videos/:slug/download` (`Content-Disposition: attachment`), and `GET /videos/:slug/thumbnail`.

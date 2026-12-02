@@ -3,9 +3,11 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ChannelsService } from '../channels/channels.service';
 import {
+  InvalidRangeException,
   InvalidVideoStatusException,
   UnsupportedVideoFormatException,
   VideoFileTooLargeException,
+  VideoNotReadyException,
   VideoOwnershipException,
 } from '../common/exceptions/video.exceptions';
 import { StorageService } from '../storage/storage.service';
@@ -16,7 +18,7 @@ import {
 } from './constants/video.constants';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './enums/video-status.enum';
-import { VideosService } from './videos.service';
+import { parseByteRange, VideosService } from './videos.service';
 
 describe('VideosService (unit)', () => {
   let service: VideosService;
@@ -155,6 +157,50 @@ describe('VideosService (unit)', () => {
         storageKey: 'videos/chan-1/vid-1/original.mp4',
       },
       expect.objectContaining({ attempts: 3 }),
+    );
+  });
+
+  it('should reject streaming when video is not ready', async () => {
+    mockVideoRepo.findOne.mockResolvedValue({
+      id: 'vid-1',
+      slug: 'AbCdEf12345',
+      status: VideoStatus.PROCESSING,
+    });
+
+    await expect(
+      service.getVideoStream('AbCdEf12345', 'bytes=0-100'),
+    ).rejects.toThrow(VideoNotReadyException);
+  });
+});
+
+describe('parseByteRange (unit)', () => {
+  it('should parse explicit start and end ranges', () => {
+    expect(parseByteRange('bytes=0-99', 1000)).toEqual({ start: 0, end: 99 });
+  });
+
+  it('should clamp end beyond totalSize to totalSize - 1', () => {
+    expect(parseByteRange('bytes=500-5000', 1000)).toEqual({
+      start: 500,
+      end: 999,
+    });
+  });
+
+  it('should handle suffix ranges', () => {
+    expect(parseByteRange('bytes=-200', 1000)).toEqual({
+      start: 800,
+      end: 999,
+    });
+  });
+
+  it('should throw InvalidRangeException on out-of-bounds or malformed headers', () => {
+    expect(() => parseByteRange('bytes=1000-1200', 1000)).toThrow(
+      InvalidRangeException,
+    );
+    expect(() => parseByteRange('bytes=500-100', 1000)).toThrow(
+      InvalidRangeException,
+    );
+    expect(() => parseByteRange('invalid', 1000)).toThrow(
+      InvalidRangeException,
     );
   });
 });

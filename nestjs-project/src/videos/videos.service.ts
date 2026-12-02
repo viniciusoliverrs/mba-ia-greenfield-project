@@ -4,14 +4,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { extname, parse as parsePath } from 'node:path';
+import type { Readable } from 'node:stream';
 import { QueryFailedError, Repository } from 'typeorm';
 import { ChannelsService } from '../channels/channels.service';
 import {
+  InvalidRangeException,
   InvalidVideoStatusException,
   UnsupportedVideoFormatException,
   UploadCompletionFailedException,
   VideoFileTooLargeException,
   VideoNotFoundException,
+  VideoNotReadyException,
   VideoOwnershipException,
 } from '../common/exceptions/video.exceptions';
 import { StorageService } from '../storage/storage.service';
@@ -30,6 +33,7 @@ import {
   CompleteUploadResponseDto,
   InitiateUploadResponseDto,
   PartUrlResponseDto,
+  VideoResponseDto,
 } from './dto/video-response.dto';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './enums/video-status.enum';
@@ -37,6 +41,81 @@ import { generateVideoSlug } from './utils/slug.util';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const MAX_SLUG_RETRIES = 5;
+const STREAM_CHUNK_BYTES = 1024 * 1024; // 1 MB default chunk for open-ended Range
+
+export interface VideoStreamResult {
+  stream: Readable;
+  contentType: string;
+  contentLength: number;
+  totalSize: number;
+  start: number;
+  end: number;
+  isPartial: boolean;
+}
+
+export interface VideoDownloadResult {
+  stream: Readable;
+  contentType: string;
+  contentLength: number;
+  filename: string;
+}
+
+export interface VideoThumbnailResult {
+  stream: Readable;
+  contentType: string;
+  contentLength: number;
+}
+
+function sanitizeDownloadFilename(title: string, originalFilename: string): string {
+  const ext = extname(originalFilename) || '.mp4';
+  const safeBase = title
+    .replace(/[^a-zA-Z0-9_\- ]+/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .slice(0, 120);
+  return `${safeBase || 'video'}${ext}`;
+}
+
+export function parseByteRange(
+  rangeHeader: string,
+  totalSize: number,
+): { start: number; end: number } {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!match || (match[1] === '' && match[2] === '') || totalSize <= 0) {
+    throw new InvalidRangeException();
+  }
+
+  const [, startStr, endStr] = match;
+  let start: number;
+  let end: number;
+
+  if (startStr === '') {
+    const suffixLength = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+      throw new InvalidRangeException();
+    }
+    start = Math.max(0, totalSize - suffixLength);
+    end = totalSize - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end =
+      endStr === ''
+        ? Math.min(start + STREAM_CHUNK_BYTES - 1, totalSize - 1)
+        : Math.min(parseInt(endStr, 10), totalSize - 1);
+  }
+
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start >= totalSize ||
+    end < start
+  ) {
+    throw new InvalidRangeException();
+  }
+
+  return { start, end };
+}
 
 function isSlugUniqueViolation(err: unknown): boolean {
   if (!(err instanceof QueryFailedError)) return false;
@@ -215,6 +294,88 @@ export class VideosService {
     }
 
     await this.videoRepository.remove(video);
+  }
+
+  async getVideoBySlug(slug: string): Promise<VideoResponseDto> {
+    const video = await this.videoRepository.findOne({ where: { slug } });
+    if (!video) {
+      throw new VideoNotFoundException();
+    }
+    return VideoResponseDto.fromEntity(video);
+  }
+
+  async getVideoStream(
+    slug: string,
+    rangeHeader?: string,
+  ): Promise<VideoStreamResult> {
+    const video = await this.findReadyVideoBySlug(slug);
+    const head = await this.storageService.headObject(video.storage_key);
+    const totalSize = head.contentLength;
+
+    if (rangeHeader) {
+      const { start, end } = parseByteRange(rangeHeader, totalSize);
+      const obj = await this.storageService.getObjectStream(
+        video.storage_key,
+        `bytes=${start}-${end}`,
+      );
+      return {
+        stream: obj.stream,
+        contentType: video.mime_type,
+        contentLength: end - start + 1,
+        totalSize,
+        start,
+        end,
+        isPartial: true,
+      };
+    }
+
+    const obj = await this.storageService.getObjectStream(video.storage_key);
+    return {
+      stream: obj.stream,
+      contentType: video.mime_type,
+      contentLength: totalSize,
+      totalSize,
+      start: 0,
+      end: Math.max(0, totalSize - 1),
+      isPartial: false,
+    };
+  }
+
+  async getVideoDownload(slug: string): Promise<VideoDownloadResult> {
+    const video = await this.findReadyVideoBySlug(slug);
+    const head = await this.storageService.headObject(video.storage_key);
+    const obj = await this.storageService.getObjectStream(video.storage_key);
+
+    return {
+      stream: obj.stream,
+      contentType: video.mime_type,
+      contentLength: head.contentLength,
+      filename: sanitizeDownloadFilename(video.title, video.original_filename),
+    };
+  }
+
+  async getVideoThumbnail(slug: string): Promise<VideoThumbnailResult> {
+    const video = await this.findReadyVideoBySlug(slug);
+    if (!video.thumbnail_key) {
+      throw new VideoNotFoundException();
+    }
+    const obj = await this.storageService.getObjectStream(video.thumbnail_key);
+    return {
+      stream: obj.stream,
+      contentType: obj.contentType || 'image/jpeg',
+      contentLength: obj.contentLength,
+    };
+  }
+
+  private async findReadyVideoBySlug(slug: string): Promise<Video> {
+    const video = await this.videoRepository.findOne({ where: { slug } });
+    if (!video) {
+      throw new VideoNotFoundException();
+    }
+    if (video.status !== VideoStatus.READY) {
+      throw new VideoNotReadyException();
+    }
+    return video;
   }
 
   private async findOwnedDraftVideo(
