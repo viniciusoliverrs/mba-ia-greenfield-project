@@ -43,7 +43,7 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | technical-decisions-phase-03-videos.md | Backend | Message Queue Technology | decided | A (BullMQ + Redis) | `@nestjs/bullmq@^12.0.2`, `bullmq@^6.7.10` |
+| phase-03-videos/TD-01 | technical-decisions-phase-03-videos.md | Backend | Message Queue Technology | decided | A (BullMQ + Redis) | `@nestjs/bullmq@^11.0.4`, `bullmq@^5.50.0` |
 | phase-03-videos/TD-02 | technical-decisions-phase-03-videos.md | Backend | Object Storage Bucket Layout & Client SDK | decided | A (Single Bucket + AWS SDK v3) | `@aws-sdk/client-s3@^3.1184.0`, `@aws-sdk/s3-request-presigner@^3.1184.0` |
 | phase-03-videos/TD-03 | technical-decisions-phase-03-videos.md | Cross-layer | Large Video Upload Strategy (up to 10GB) | decided | A (S3 Multipart Presigned Part URLs) | `@aws-sdk/client-s3@^3.1184.0`, `@aws-sdk/s3-request-presigner@^3.1184.0` |
 | phase-03-videos/TD-04 | technical-decisions-phase-03-videos.md | Backend | Video Worker Architecture & Media Processing | decided | A (Separate NestJS Worker Container + native `execFile`) | — (Node `child_process` + container `ffmpeg`) |

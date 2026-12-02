@@ -44,7 +44,7 @@ _Subprojects in scope:_
 
 **Decision:** A (BullMQ + Redis)
 
-**Libraries:** `@nestjs/bullmq@^12.0.2`, `bullmq@^6.7.10`
+**Libraries:** `@nestjs/bullmq@^11.0.4`, `bullmq@^5.50.0`
 
 ---
 

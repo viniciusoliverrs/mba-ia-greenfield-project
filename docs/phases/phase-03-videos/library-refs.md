@@ -2,10 +2,10 @@
 
 Pinned library versions verified against npm registry and NestJS 11 (`@nestjs/core@^11.0.1`) / Node 25 compatibility.
 
-## `@nestjs/bullmq` (`^12.0.2`) & `bullmq` (`^6.7.10`)
+## `@nestjs/bullmq` (`^11.0.4`) & `bullmq` (`^5.50.0`)
 
 - **Purpose:** Redis-backed background job queue for asynchronous video processing (`phase-03-videos/TD-01`).
-- **Peer compatibility:** `@nestjs/core: ^10.0.0 || ^11.0.0 || ^12.0.0`, `@nestjs/common: ^10.0.0 || ^11.0.0 || ^12.0.0`, `bullmq: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0`.
+- **Peer compatibility:** `@nestjs/bullmq@11.x` provides CommonJS builds matching NestJS 11 + Jest (`ts-jest`), whereas `12.x` ships ESM-only.
 - **Key APIs used:**
   - `BullModule.forRootAsync({ inject: [queueConfig.KEY], useFactory: (cfg) => ({ connection: { host: cfg.host, port: cfg.port } }) })`
   - `BullModule.registerQueue({ name: VIDEO_PROCESSING_QUEUE })`

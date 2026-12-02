@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/8 completed
+**SIs:** 4/8 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Docker Compose Infrastructure
 - **Status:** completed
@@ -17,3 +17,8 @@
 - **Status:** completed
 - **Tests:** 4/4 passing (`src/storage/storage.service.spec.ts`, `src/storage/storage.service.integration-spec.ts`)
 - **Observations:** Verified real MinIO bucket auto-provisioning, presigned multipart upload (`CreateMultipartUpload` → `PUT` → `CompleteMultipartUpload`), `HeadObject`, `GetObject` with `Range`, and thumbnail `PutObject`/`GetObject`.
+
+### SI-03.4 — VideosModule: Upload Lifecycle, Slug Generation, and Queue Producer
+- **Status:** completed
+- **Tests:** 9/9 passing (`src/videos/utils/slug.util.spec.ts`, `src/videos/videos.service.spec.ts`, `src/videos/videos.service.integration-spec.ts`)
+- **Observations:** Downgraded `@nestjs/bullmq` from `12.x` (ESM-only) to `^11.0.4` + `bullmq@^5.50.0` (CommonJS-compatible with NestJS 11 and Jest); updated `library-refs.md`, `context.md`, and `technical-decisions-phase-03-videos.md` to match. Verified real PostgreSQL + MinIO + Redis multipart upload and job enqueuing.
