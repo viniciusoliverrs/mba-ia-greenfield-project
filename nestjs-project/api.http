@@ -118,3 +118,60 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+### ---------------------------------------------------------------------------
+### Videos (Phase 03 — Upload, Processing, Streaming & Download)
+### ---------------------------------------------------------------------------
+
+### Initiate multipart upload (creates draft video + unique slug)
+# @name initiateUpload
+POST {{baseUrl}}/videos/uploads/initiate
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "title": "StreamTube Demo Video",
+  "filename": "demo.mp4",
+  "mimeType": "video/mp4",
+  "fileSize": 10485760
+}
+
+### Get presigned PUT URL for part 1
+POST {{baseUrl}}/videos/{{initiateUpload.response.body.videoId}}/uploads/part-url
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "partNumber": 1
+}
+
+### Complete multipart upload (transitions to processing + enqueues FFmpeg job)
+POST {{baseUrl}}/videos/{{initiateUpload.response.body.videoId}}/uploads/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "parts": [
+    {
+      "partNumber": 1,
+      "etag": "\"replace-with-etag-from-minio-put\""
+    }
+  ]
+}
+
+### Abort an in-progress draft upload
+POST {{baseUrl}}/videos/{{initiateUpload.response.body.videoId}}/uploads/abort
+Authorization: Bearer {{accessToken}}
+
+### Get video metadata by unique slug
+GET {{baseUrl}}/videos/{{initiateUpload.response.body.slug}}
+
+### Stream video progressively (206 Partial Content)
+GET {{baseUrl}}/videos/{{initiateUpload.response.body.slug}}/stream
+Range: bytes=0-1048575
+
+### Download video file (Content-Disposition: attachment)
+GET {{baseUrl}}/videos/{{initiateUpload.response.body.slug}}/download
+
+### Get generated JPEG thumbnail
+GET {{baseUrl}}/videos/{{initiateUpload.response.body.slug}}/thumbnail

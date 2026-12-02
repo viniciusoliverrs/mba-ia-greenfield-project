@@ -33,7 +33,11 @@ docker compose exec nestjs-api npm run start:dev
 
 Services:
 - `nestjs-api` — NestJS API, port `3000`
+- `video-worker` — Standalone NestJS FFmpeg worker (`src/worker.ts`, `Dockerfile.worker`) consuming BullMQ jobs from `redis`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `redis` — Redis 7 (`redis:7-alpine`), port `6379` (BullMQ `video-processing` queue)
+- `minio` — MinIO S3-compatible object storage (`cgr.dev/chainguard/minio:latest`), API port `9000`, console port `9001`
+- `mailpit` — Local SMTP capture, SMTP port `1025`, Web UI port `8025`
 
 All verification and teardown commands run on the **host machine**:
 
@@ -155,6 +159,13 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 - **Decorators:** `emitDecoratorMetadata` + `experimentalDecorators` enabled — required for NestJS DI
 - **Prettier:** single quotes, trailing commas everywhere
 - **ESLint:** `no-explicit-any` allowed; `no-floating-promises` and `no-unsafe-argument` are warnings
+
+## Videos Module, Storage, Queue & Worker (Phase 03)
+
+- **Config namespaces:** `src/config/storage.config.ts` (`S3_*`), `src/config/queue.config.ts` (`REDIS_*`, `VIDEO_PROCESSING_CONCURRENCY`), validated in `src/config/env.validation.ts`.
+- **Storage:** `src/storage/storage.service.ts` (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`) — auto-provisions bucket `streamtube-media`, manages S3 multipart uploads, presigned part URLs, range reads, and object uploads/downloads.
+- **Videos:** `src/videos/` — `Video` entity (`videos` table, migration `1780000000000-CreateVideos.ts`), `VideoStatus` (`draft | processing | ready | failed`), 11-char URL-safe unique `slug` (`src/videos/utils/slug.util.ts`), upload endpoints (`POST /videos/uploads/initiate`, `POST /videos/:id/uploads/part-url`, `POST /videos/:id/uploads/complete`, `POST /videos/:id/uploads/abort`), and playback/download endpoints (`GET /videos/:slug`, `GET /videos/:slug/stream`, `GET /videos/:slug/download`, `GET /videos/:slug/thumbnail`).
+- **Worker:** `src/worker.ts` + `src/worker/` (`WorkerModule`, `MediaProcessorService`, `VideoProcessingProcessor`) — runs in `video-worker` container (`npm run start:worker`), consumes `video-processing` / `process-video` BullMQ jobs, runs `ffprobe` & `ffmpeg` via `child_process.execFile`, uploads JPEG thumbnail to MinIO, and marks video `ready` or `failed` (with `processing_error` after 3 attempts).
 
 ## REST Conventions
 
