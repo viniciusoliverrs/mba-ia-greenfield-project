@@ -194,7 +194,10 @@ export class VideosController {
     description: 'Byte range header, e.g. bytes=0-1048575',
   })
   @ApiResponse({ status: 200, description: 'Full video stream' })
-  @ApiResponse({ status: 206, description: 'Partial content byte-range stream' })
+  @ApiResponse({
+    status: 206,
+    description: 'Partial content byte-range stream',
+  })
   @ApiResponse({
     status: 404,
     description: 'Video not found',

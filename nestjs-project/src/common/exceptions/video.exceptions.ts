@@ -17,14 +17,20 @@ export class VideoOwnershipException extends DomainException {
 }
 
 export class InvalidVideoStatusException extends DomainException {
-  constructor(message = 'Operation is not allowed for the current video status') {
+  constructor(
+    message = 'Operation is not allowed for the current video status',
+  ) {
     super('INVALID_VIDEO_STATUS', 409, message);
   }
 }
 
 export class VideoNotReadyException extends DomainException {
   constructor() {
-    super('VIDEO_NOT_READY', 409, 'Video is not ready for playback or download');
+    super(
+      'VIDEO_NOT_READY',
+      409,
+      'Video is not ready for playback or download',
+    );
   }
 }
 

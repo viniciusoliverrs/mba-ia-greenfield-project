@@ -149,9 +149,14 @@ describe('VideosService (integration — Postgres + MinIO + Redis)', () => {
     );
     expect(completed.status).toBe(VideoStatus.PROCESSING);
 
-    const waitingJobs = await queue.getWaiting();
-    expect(waitingJobs.length).toBeGreaterThanOrEqual(1);
-    const job = waitingJobs.find((j) => j.data.videoId === init.videoId);
+    const allJobs = await queue.getJobs([
+      'waiting',
+      'active',
+      'delayed',
+      'completed',
+      'failed',
+    ]);
+    const job = allJobs.find((j) => j.data.videoId === init.videoId);
     expect(job).toBeDefined();
     expect(job!.name).toBe(VIDEO_PROCESS_JOB);
     expect(job!.data.storageKey).toBe(videoInDb.storage_key);

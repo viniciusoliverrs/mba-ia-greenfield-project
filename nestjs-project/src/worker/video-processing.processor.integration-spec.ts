@@ -186,7 +186,10 @@ describe('VideoProcessingProcessor (integration — Postgres + MinIO + FFmpeg)',
     } as Job<VideoProcessJobPayload>;
 
     await expect(processor.process(fakeJob)).rejects.toThrow();
-    await processor.onFailed(fakeJob, new Error('ffprobe failed on corrupt file'));
+    await processor.onFailed(
+      fakeJob,
+      new Error('ffprobe failed on corrupt file'),
+    );
 
     const updated = await dataSource
       .getRepository(Video)

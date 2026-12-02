@@ -20,11 +20,25 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
 - **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Video Worker** (FFmpeg) → standalone NestJS worker (`nestjs-project/src/worker.ts`) consuming BullMQ jobs, extracting duration/metadata (`ffprobe`) and JPEG thumbnails (`ffmpeg`), updating PostgreSQL and MinIO/S3
+- **Database** (PostgreSQL) → users, channels, videos, refresh_tokens, verification_tokens
+- **Object Storage** (S3/MinIO) → video files (`videos/{channelId}/{videoId}/original.{ext}`) and thumbnails (`thumbnails/{channelId}/{videoId}/thumbnail.jpg`)
+- **Message Queue** (BullMQ + Redis) → `video-processing` queue (`process-video` job, 3 attempts with exponential backoff)
 - **Email Service** (SMTP) → account confirmation and password recovery
+
+## Phase 03 — Videos Module & Media Pipeline
+
+- **Storage (`nestjs-project/src/storage/`):** `StorageModule` + `StorageService` using `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` against MinIO (`minio:9000` in Docker Compose).
+- **Videos (`nestjs-project/src/videos/`):** `VideosModule`, `VideosController`, `VideosService`, `Video` entity (`videos` table with FK to `channels`, `VideoStatus` enum `draft | processing | ready | failed`, unique 11-char URL-safe `slug`).
+  - `POST /videos/uploads/initiate` (JWT) — validates MIME type & max 10GB size, creates `draft` video + unique slug, starts S3 multipart upload.
+  - `POST /videos/:id/uploads/part-url` (JWT, owner) — returns presigned S3 PUT URL for direct-to-storage part uploads.
+  - `POST /videos/:id/uploads/complete` (JWT, owner) — completes S3 multipart upload, transitions status to `processing`, enqueues BullMQ `process-video` job.
+  - `POST /videos/:id/uploads/abort` (JWT, owner) — aborts multipart upload and removes draft record.
+  - `GET /videos/:slug` (public) — video details, status, duration, metadata, and media URLs.
+  - `GET /videos/:slug/stream` (public, ready only) — progressive streaming via HTTP `Range` (`206 Partial Content`, `Accept-Ranges: bytes`, `416` on invalid range).
+  - `GET /videos/:slug/download` (public, ready only) — binary download with `Content-Disposition: attachment`.
+  - `GET /videos/:slug/thumbnail` (public, ready only) — generated JPEG thumbnail stream.
+- **Worker (`nestjs-project/src/worker/`):** `WorkerModule`, `MediaProcessorService` (`ffprobe`/`ffmpeg` via `child_process.execFile`), `VideoProcessingProcessor` (`@Processor('video-processing')`), running in the `video-worker` Compose container (`Dockerfile.worker`).
 
 ## Docker Networking
 

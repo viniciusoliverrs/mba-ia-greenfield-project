@@ -66,7 +66,10 @@ export interface VideoThumbnailResult {
   contentLength: number;
 }
 
-function sanitizeDownloadFilename(title: string, originalFilename: string): string {
+function sanitizeDownloadFilename(
+  title: string,
+  originalFilename: string,
+): string {
   const ext = extname(originalFilename) || '.mp4';
   const safeBase = title
     .replace(/[^a-zA-Z0-9_\- ]+/g, '')
@@ -403,9 +406,7 @@ export class VideosService {
     return video;
   }
 
-  private async saveVideoWithUniqueSlug(
-    data: Partial<Video>,
-  ): Promise<Video> {
+  private async saveVideoWithUniqueSlug(data: Partial<Video>): Promise<Video> {
     for (let attempt = 0; attempt < MAX_SLUG_RETRIES; attempt++) {
       const slug = generateVideoSlug();
       const entity = this.videoRepository.create({ ...data, slug });
