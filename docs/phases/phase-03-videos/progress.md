@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 2/8 completed
+**SIs:** 3/8 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Docker Compose Infrastructure
 - **Status:** completed
@@ -12,3 +12,8 @@
 - **Status:** completed
 - **Tests:** 5/5 passing (`src/database/migrations.integration-spec.ts`, `src/videos/entities/video.entity.integration-spec.ts`)
 - **Observations:** Replaced concurrent `Promise.all` table drops in `migrations.integration-spec.ts` with a single `DROP TABLE IF EXISTS ... CASCADE` + enum drops to prevent PostgreSQL deadlocks.
+
+### SI-03.3 — StorageModule and StorageService (S3/MinIO)
+- **Status:** completed
+- **Tests:** 4/4 passing (`src/storage/storage.service.spec.ts`, `src/storage/storage.service.integration-spec.ts`)
+- **Observations:** Verified real MinIO bucket auto-provisioning, presigned multipart upload (`CreateMultipartUpload` → `PUT` → `CompleteMultipartUpload`), `HeadObject`, `GetObject` with `Range`, and thumbnail `PutObject`/`GetObject`.
