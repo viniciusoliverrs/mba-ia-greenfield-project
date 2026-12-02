@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/8 completed
+**SIs:** 5/8 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Docker Compose Infrastructure
 - **Status:** completed
@@ -22,3 +22,8 @@
 - **Status:** completed
 - **Tests:** 9/9 passing (`src/videos/utils/slug.util.spec.ts`, `src/videos/videos.service.spec.ts`, `src/videos/videos.service.integration-spec.ts`)
 - **Observations:** Downgraded `@nestjs/bullmq` from `12.x` (ESM-only) to `^11.0.4` + `bullmq@^5.50.0` (CommonJS-compatible with NestJS 11 and Jest); updated `library-refs.md`, `context.md`, and `technical-decisions-phase-03-videos.md` to match. Verified real PostgreSQL + MinIO + Redis multipart upload and job enqueuing.
+
+### SI-03.5 — Video Processing Worker (FFmpeg/ffprobe + BullMQ Consumer)
+- **Status:** completed
+- **Tests:** 4/4 passing (`src/worker/media-processor.service.integration-spec.ts`, `src/worker/video-processing.processor.integration-spec.ts`)
+- **Observations:** Standalone NestJS worker (`src/worker.ts`, `WorkerModule`) extracts duration/metadata with `ffprobe`, generates JPEG thumbnail with `ffmpeg` via `execFile`, uploads thumbnail to MinIO, updates video to `ready` (or `failed` with `processing_error` on exhausted retries), and cleans temp files in `finally`.
