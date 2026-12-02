@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 6/8 completed
+**Status:** completed
+**SIs:** 8/8 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Docker Compose Infrastructure
 - **Status:** completed
@@ -32,3 +32,13 @@
 - **Status:** completed
 - **Tests:** 11/11 passing (`src/videos/videos.service.spec.ts`)
 - **Observations:** Implemented `GET /videos/:slug`, `GET /videos/:slug/stream` (206 Partial Content + `Accept-Ranges: bytes` + 416 on invalid range), `GET /videos/:slug/download` (`Content-Disposition: attachment`), and `GET /videos/:slug/thumbnail`.
+
+### SI-03.7 — Swagger/OpenAPI Export and `api.http`
+- **Status:** completed
+- **Tests:** 9/9 passing (`src/openapi-export.integration-spec.ts`)
+- **Observations:** Regenerated `nestjs-project/openapi.json` with all Phase 03 video endpoints and DTO schemas; appended Phase 03 requests to `nestjs-project/api.http`.
+
+### SI-03.8 — End-to-End Test Suite (Full Pipeline with Real Infra)
+- **Status:** completed
+- **Tests:** 54/54 passing (`npm run test:e2e`: `videos.e2e-spec.ts`, `auth.e2e-spec.ts`, `swagger.e2e-spec.ts`, `app.e2e-spec.ts`)
+- **Observations:** Added `--runInBand` to `test:e2e` script in `package.json` to prevent parallel DB truncation conflicts across E2E suites. Verified full upload → MinIO presigned PUT → BullMQ Redis enqueue → live `video-worker` FFmpeg/ffprobe processing → JPEG thumbnail → HTTP `Range` (`206 Partial Content`) streaming → attachment download → auth/limit/abort flows.
